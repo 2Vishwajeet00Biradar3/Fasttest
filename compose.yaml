@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:17
+    container_name: fasttest-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: quiz_platform
+      POSTGRES_USER: fasttest
+      POSTGRES_PASSWORD: fasttest_local_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fasttest -d quiz_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    container_name: fasttest-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://fasttest:fasttest_local_password@db:5432/quiz_platform
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "python create_tables.py &&
+             python -m uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  postgres_data:

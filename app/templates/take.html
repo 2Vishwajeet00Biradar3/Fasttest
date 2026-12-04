@@ -1,0 +1,742 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Take a Test | Fasttest</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', path='/style.css') }}">
+</head>
+
+<body>
+
+    
+<header class="site-header">
+    <div class="site-header-inner">
+
+        <a href="/" class="site-logo">
+            Fasttest<span>.</span>
+        </a>
+
+        <nav class="site-nav">
+            <a href="/">Home</a>
+        </nav>
+
+    </div>
+</header>
+
+
+    <main class="take-container">
+
+        <section id="joinSection">
+            <h2>Take a Test</h2>
+            <p>Enter your test details to get started.</p>
+
+            <form id="joinForm">
+
+                <label for="quiz_code">Test Code</label>
+                <input
+                    type="text"
+                    id="quiz_code"
+                    placeholder="Enter your test code"
+                    maxlength="8"
+                    required
+                >
+
+                <label for="username">Your Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    placeholder="Choose a username"
+                    maxlength="50"
+                    required
+                >
+
+                <button type="submit" id="joinButton">
+                    Join Test
+                </button>
+
+            </form>
+        </section>
+
+        <section id="message"></section>
+
+        <section id="testSection" hidden>
+            <div class="test-header">
+                <h2 id="testTitle"></h2>
+
+                <div class="test-timer">
+                    <span>Time Left</span>
+                    <strong id="timerDisplay">--:--</strong>
+                </div>
+            <p id="questionProgress"></p>
+            </div>
+
+            <div class="progress-track">
+                <div id="progressBar"></div>
+            </div>
+
+            <div class="question-card">
+                <h3 id="questionNumber"></h3>
+                <p id="questionText"></p>
+                <div id="optionsContainer"></div>
+            </div>
+
+            <div class="question-navigation">
+                <button type="button" id="previousButton">
+                    Previous
+                </button>
+
+                <button type="button" id="nextButton">
+                    Next
+                </button>
+
+                <button type="button" id="submitButton" class="submit-test-button">
+                    Submit Test
+                </button>
+            </div>
+
+            <p id="answerStatus" class="answer-status"></p>
+        </section>
+
+    </main>
+
+<script>
+const joinForm = document.getElementById("joinForm");
+const joinSection = document.getElementById("joinSection");
+const message = document.getElementById("message");
+
+let participantId = null;
+let recoveryToken = null;
+
+let questions = [];
+let currentIndex = 0;
+let selectedAnswers = {};
+
+
+function showMessage(text, color = "#ddd") {
+    message.textContent = text;
+    message.style.color = color;
+}
+
+
+// 1. Student registration
+joinForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const button = document.getElementById("joinButton");
+
+    const quizCode = document.getElementById("quiz_code")
+        .value.trim().toUpperCase();
+
+    const username = document.getElementById("username")
+        .value.trim();
+
+    button.disabled = true;
+    button.textContent = "Joining...";
+    showMessage("");
+
+    try {
+        const response = await fetch("/api/quizzes/join", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                quiz_code: quizCode,
+                username: username
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Unable to join the test."
+            );
+        }
+
+        participantId = result.participant_id;
+        recoveryToken = result.recovery_token;
+        sessionStorage.setItem("fasttest_quiz_code", result.quiz_code);
+        sessionStorage.setItem("fasttest_username", result.username);
+        sessionStorage.setItem(
+            "fasttest_participant_id",
+        participantId
+    );
+
+        sessionStorage.setItem(
+            "fasttest_recovery_token",
+            recoveryToken
+    );
+
+        joinSection.hidden = true;
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Registration successful!";
+
+        const title = document.createElement("p");
+        title.textContent = "Test: " + result.quiz_title;
+
+        const tokenLabel = document.createElement("p");
+        tokenLabel.textContent = "Your private recovery token:";
+
+        const token = document.createElement("p");
+        token.textContent = recoveryToken;
+        token.className = "recovery-token";
+
+        const warning = document.createElement("p");
+        warning.textContent =
+            "Save this token securely. It will not be shown again.";
+
+        const copyButton = document.createElement("button");
+        copyButton.type = "button";
+        copyButton.textContent = "Copy Recovery Token";
+
+        copyButton.addEventListener("click", async function() {
+            try {
+                await navigator.clipboard.writeText(recoveryToken);
+                copyButton.textContent = "Copied!";
+            } catch {
+                showMessage(
+                    "Copy failed. Please select and copy the token manually.",
+                    "#f87171"
+                );
+            }
+        });
+
+        const startButton = document.createElement("button");
+        startButton.type = "button";
+        startButton.textContent = "Start Test";
+        startButton.className = "start-test-button";
+
+        startButton.addEventListener("click", startTest);
+
+        message.replaceChildren(
+            heading,
+            title,
+            tokenLabel,
+            token,
+            warning,
+            copyButton,
+            startButton
+        );
+
+    } catch (error) {
+        showMessage(error.message, "#f87171");
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Join Test";
+    }
+});
+
+
+// 2. Start the test
+async function startTest() {
+    const startButton = message.querySelector(".start-test-button");
+
+    startButton.disabled = true;
+    startButton.textContent = "Starting...";
+
+    try {
+        const response = await fetch("/api/quizzes/start", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                participant_id: participantId,
+                recovery_token: recoveryToken
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            const errorMessage =
+                typeof result.detail === "string"
+                ? result.detail
+                : JSON.stringify(result.detail || result);
+
+            throw new Error(errorMessage);
+        }   
+
+        questions = result.questions;
+        currentIndex = 0;
+        selectedAnswers = {};
+
+        sessionStorage.setItem(
+            "fasttest_questions",
+            JSON.stringify(questions)
+        );
+
+        sessionStorage.setItem(
+            "fasttest_quiz_title",
+            result.quiz_title
+        );
+
+        document.getElementById("testTitle").textContent =
+            result.quiz_title;
+
+        message.hidden = true;
+        document.getElementById("testSection").hidden = false;
+
+        displayQuestion();
+        // Start countdown timer
+        await startCountdown();
+
+    } catch (error) {
+        showMessage(error.message, "#f87171");
+        startButton.disabled = false;
+        startButton.textContent = "Start Test";
+    }
+}
+
+
+// 3. Display current question
+function displayQuestion() {
+    const question = questions[currentIndex];
+
+    document.getElementById("questionNumber").textContent =
+        "Question " + (currentIndex + 1);
+
+    document.getElementById("questionText").textContent =
+        question.question_text;
+
+    document.getElementById("questionProgress").textContent =
+        "Question " + (currentIndex + 1) +
+        " of " + questions.length;
+
+    const progress = ((currentIndex + 1) / questions.length) * 100;
+
+    document.getElementById("progressBar").style.width =
+        progress + "%";
+
+    const optionsContainer =
+        document.getElementById("optionsContainer");
+
+    optionsContainer.replaceChildren();
+
+    question.options.forEach(function(option, index) {
+        const label = document.createElement("label");
+        label.className = "test-option";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "answer";
+        radio.value = option.option_id;
+
+        radio.checked =
+            selectedAnswers[question.question_id] === option.option_id;
+
+        radio.addEventListener("change", async function() {
+
+    selectedAnswers[question.question_id] = option.option_id;
+
+    const status = document.getElementById("answerStatus");
+
+    status.textContent = "Saving answer...";
+
+    try {
+        const response = await fetch("/api/quizzes/answer", {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                participant_id: participantId,
+                recovery_token: recoveryToken,
+                question_id: question.question_id,
+                selected_option_id: option.option_id
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Unable to save answer."
+            );
+        }
+
+        status.textContent = "Answer saved successfully!";
+        status.style.color = "#22d3ee";
+
+    } catch (error) {
+
+        status.textContent = error.message;
+        status.style.color = "#f87171";
+
+    }
+});
+
+        const text = document.createElement("span");
+        text.textContent =
+            String.fromCharCode(65 + index) + ". " +
+            option.option_text;
+
+        label.append(radio, text);
+        optionsContainer.appendChild(label);
+    });
+
+    document.getElementById("previousButton").disabled =
+        currentIndex === 0;
+
+    document.getElementById("nextButton").disabled =
+        currentIndex === questions.length - 1;   
+
+    document.getElementById("answerStatus").textContent =
+        selectedAnswers[question.question_id]
+            ? "You have selected an answer."
+            : "No answer selected.";
+            
+}
+
+// Restore test after browser refresh
+async function restoreTest() {
+    const savedParticipantId =
+        sessionStorage.getItem("fasttest_participant_id");
+
+    const savedToken =
+        sessionStorage.getItem("fasttest_recovery_token");
+
+    const savedQuestions =
+        sessionStorage.getItem("fasttest_questions");
+
+    const savedTitle =
+        sessionStorage.getItem("fasttest_quiz_title");
+
+    // No saved active test session
+    if (!savedParticipantId || !savedToken || !savedQuestions) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "/api/quizzes/answers/restore",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    participant_id: Number(savedParticipantId),
+                    recovery_token: savedToken
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Unable to restore test."
+            );
+        }
+
+        // Restore session variables
+        participantId = Number(savedParticipantId);
+        recoveryToken = savedToken;
+        questions = JSON.parse(savedQuestions);
+
+        // Restore saved answers from PostgreSQL
+        selectedAnswers = {};
+
+        result.answers.forEach(function(answer) {
+            selectedAnswers[answer.question_id] =
+                answer.selected_option_id;
+        });
+
+        currentIndex = 0;
+
+        // Show the test interface
+        joinSection.hidden = true;
+        message.hidden = true;
+
+        document.getElementById("testTitle").textContent =
+            savedTitle || "Your Test";
+
+        document.getElementById("testSection").hidden = false;
+
+        displayQuestion();
+        
+        await startCountdown();
+
+        document.getElementById("answerStatus").textContent =
+            "Your saved answers have been restored.";
+
+    } catch (error) {
+        showMessage(
+            "Unable to restore your test: " + error.message,
+            "#f87171"
+        );
+    }
+}
+
+
+// Check for an existing test session on page load
+restoreTest();
+
+
+
+// 4. Question navigation
+document.getElementById("previousButton")
+    .addEventListener("click", function() {
+        if (currentIndex > 0) {
+            currentIndex--;
+            displayQuestion();
+        }
+    });
+
+document.getElementById("nextButton")
+    .addEventListener("click", function() {
+        if (currentIndex < questions.length - 1) {
+            currentIndex++;
+            displayQuestion();
+        }
+    });
+    
+document.getElementById("submitButton")
+    .addEventListener("click", manualSubmit);    
+
+// Countdown timer
+let timerInterval = null;
+let remainingSeconds = 0;
+
+async function startCountdown() {
+
+    // Stop any previous countdown
+    if (timerInterval) {
+        clearInterval(timerInterval);
+    }
+
+    const response = await fetch("/api/quizzes/time", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            participant_id: participantId,
+            recovery_token: recoveryToken
+        })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.detail || "Unable to retrieve test time."
+        );
+    }
+
+    remainingSeconds = result.remaining_seconds;
+
+    updateTimerDisplay();
+
+    if (remainingSeconds <= 0) {
+        handleTimerExpired();
+        return;
+    }
+
+    timerInterval = setInterval(function() {
+
+        remainingSeconds--;
+
+        updateTimerDisplay();
+
+        if (remainingSeconds <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            handleTimerExpired();
+        }
+
+    }, 1000);
+}
+
+
+function updateTimerDisplay() {
+
+    const minutes = Math.floor(remainingSeconds / 60);
+    const seconds = remainingSeconds % 60;
+
+    const display = document.getElementById("timerDisplay");
+
+    display.textContent =
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+
+    const timerBox = document.querySelector(".test-timer");
+
+    if (remainingSeconds <= 60) {
+        timerBox.classList.add("warning");
+    } else {
+        timerBox.classList.remove("warning");
+    }
+}
+
+
+let isSubmitting = false;
+async function manualSubmit() {
+
+    const confirmed = confirm(
+        "Are you sure you want to submit your test? You cannot change your answers after submission."
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    if (isSubmitting) {
+        return;
+    }
+
+    isSubmitting = true;
+
+    if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+
+    document.querySelectorAll(
+        "#optionsContainer input"
+    ).forEach(function(input) {
+        input.disabled = true;
+    });
+
+    document.getElementById("previousButton").disabled = true;
+    document.getElementById("nextButton").disabled = true;
+    document.getElementById("submitButton").disabled = true;
+
+    const answerStatus =
+        document.getElementById("answerStatus");
+
+    answerStatus.textContent = "Submitting your test...";
+
+    try {
+
+        const response = await fetch(
+            "/api/quizzes/submit",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    participant_id: participantId,
+                    recovery_token: recoveryToken
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                typeof result.detail === "string"
+                    ? result.detail
+                    : JSON.stringify(result.detail || result)
+            );
+        }
+
+        answerStatus.textContent =
+            "Test submitted successfully! Final Score: " +
+            result.score + " / " + result.total_marks;
+
+        answerStatus.style.color = "#22c55e";
+
+        sessionStorage.setItem("fasttest_final_result", JSON.stringify(result));
+        window.location.href = "/results";
+
+    } catch (error) {
+
+        answerStatus.textContent =
+            "Submission failed: " + error.message;
+
+        answerStatus.style.color = "#f87171";
+
+        isSubmitting = false;
+
+        document.getElementById("submitButton").disabled = false;
+    }
+}
+
+async function handleTimerExpired() {
+
+    if (isSubmitting) {
+        return;
+    }
+
+    isSubmitting = true;
+
+    // Disable all answer options
+    document.querySelectorAll(
+        "#optionsContainer input"
+    ).forEach(function(input) {
+        input.disabled = true;
+    });
+
+    const answerStatus =
+        document.getElementById("answerStatus");
+
+    answerStatus.textContent =
+        "Time is up! Submitting your test...";
+
+    answerStatus.style.color = "#f87171";
+
+    try {
+        const response = await fetch(
+            "/api/quizzes/submit",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    participant_id: participantId,
+                    recovery_token: recoveryToken
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                typeof result.detail === "string"
+                    ? result.detail
+                    : JSON.stringify(result.detail || result)
+            );
+        }
+
+        answerStatus.textContent =
+            "Test submitted successfully! Final Score: " +
+            result.score;
+
+        answerStatus.style.color = "#22c55e";
+
+        // Clear active test session
+        sessionStorage.removeItem("fasttest_questions");
+        sessionStorage.removeItem("fasttest_quiz_title");
+
+    } catch (error) {
+
+        answerStatus.textContent =
+            "Submission failed: " + error.message;
+
+        answerStatus.style.color = "#f87171";
+
+        isSubmitting = false;
+    }
+}
+
+
+</script>
+
+</body>
+</html>

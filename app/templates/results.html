@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fasttest - Results</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="site-header-inner">
+            <a href="/" class="site-logo">Fasttest<span>.</span></a>
+            <nav class="site-nav">
+                <a href="/">Home</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="results-container">
+
+        <section class="results-summary">
+            <h1>Test Results</h1>
+            <p id="quizTitle">Loading test results...</p>
+
+            <div class="final-score">
+                <h2 id="finalScore">-- / --</h2>
+                <p id="percentage">--%</p>
+            </div>
+
+            <div class="results-stats">
+                <div>
+                    <h3 id="correctAnswers">--</h3>
+                    <p>Correct</p>
+                </div>
+                <div>
+                    <h3 id="incorrectAnswers">--</h3>
+                    <p>Incorrect</p>
+                </div>
+                <div>
+                    <h3 id="unansweredQuestions">--</h3>
+                    <p>Unanswered</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="leaderboard-section">
+            <h2>Leaderboard</h2>
+
+            <div class="leaderboard-box">
+                <div class="leaderboard-header">
+                    <span>Rank</span>
+                    <span>Student</span>
+                    <span>Score</span>
+                    <span>Time Taken</span>
+                </div>
+
+                <div id="leaderboardBody">
+                    Loading leaderboard...
+                </div>
+            </div>
+        </section>
+
+    </main>
+<script>
+    // Get the submitted test result
+    const resultData = sessionStorage.getItem("fasttest_final_result");
+
+    const quizCode = sessionStorage.getItem("fasttest_quiz_code");
+    const username = sessionStorage.getItem("fasttest_username");
+
+    if (resultData) {
+        const result = JSON.parse(resultData);
+
+        document.getElementById("finalScore").textContent =
+            result.score + " / " + result.total_marks;
+
+        document.getElementById("percentage").textContent =
+            result.percentage + "%";
+
+        document.getElementById("correctAnswers").textContent =
+            result.correct_answers;
+
+        document.getElementById("incorrectAnswers").textContent =
+            result.incorrect_answers;
+
+        document.getElementById("unansweredQuestions").textContent =
+            result.unanswered_questions;
+    } else {
+        document.getElementById("quizTitle").textContent =
+            "Result information not found.";
+    }
+
+    // Load leaderboard
+    async function loadLeaderboard() {
+        const leaderboardBody =
+            document.getElementById("leaderboardBody");
+
+        if (!quizCode) {
+            leaderboardBody.textContent = "Quiz code not found.";
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "/api/quizzes/" + encodeURIComponent(quizCode) + "/leaderboard"
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Unable to load leaderboard.");
+            }
+
+            document.getElementById("quizTitle").textContent =
+                data.quiz_title;
+
+            leaderboardBody.replaceChildren();
+
+            if (data.leaderboard.length === 0) {
+                leaderboardBody.textContent = "No results available yet.";
+                return;
+            }
+
+            data.leaderboard.forEach(function(student) {
+                const row = document.createElement("div");
+                row.className = "leaderboard-row";
+
+                if (student.username === username) {
+                    row.classList.add("current-student");
+                }
+
+                const rank = document.createElement("span");
+                rank.textContent = student.rank;
+
+                const name = document.createElement("span");
+                name.textContent = student.username;
+
+                const score = document.createElement("span");
+                score.textContent = student.score;
+                // Time taken
+                const time = document.createElement("span");
+                time.textContent = student.time_taken || "--";
+
+
+                row.append(rank, name, score, time);
+                leaderboardBody.appendChild(row);
+            });
+
+        } catch (error) {
+            leaderboardBody.textContent = error.message;
+        }
+    }
+
+    loadLeaderboard();
+</script>
+
+</body>
+</html>

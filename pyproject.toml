@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fasttest"
+version = "0.1.0"
+description = "A web-based quiz management platform built with FastAPI"
+authors = [
+    { name = "Vishwajeet Biradar", email = "vishwajeetbiradar2003@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi==0.143.0",
+    "pydantic==2.14.1",
+    "uvicorn[standard]==0.54.0",
+    "SQLAlchemy==2.1.4",
+    "psycopg[binary]==3.3.6",
+    "python-dotenv==1.2.4",
+    "Jinja2==3.1.6"
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["templates/*.html", "static/*.css"]

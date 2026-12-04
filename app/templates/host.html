@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Conduct a Test | Fasttest</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+</head>
+
+<body>
+
+    <header class="navbar">
+        <div class="logo">Fasttest<span>.</span></div>
+        <nav>
+            <a href="/">Home</a>
+        </nav>
+    </header>
+
+    <main class="hero">
+
+        <p class="tagline">TEST CREATION</p>
+
+        <h1>Create Your <span>Test</span></h1>
+
+        <p class="subtitle">
+            Set up your test and add multiple-choice questions.
+        </p>
+
+        <section class="option-card host-card" style="max-width: 750px; width: 90%; margin: auto; text-align: left;">
+
+            <form id="testForm">
+
+                <label>Teacher Name</label>
+                <input type="text" id="teacherName" placeholder="Enter your name" required>
+
+                <label>Test Title</label>
+                <input type="text" id="testTitle" placeholder="Enter test title" required>
+
+                <label>Description</label>
+                <textarea id="description" placeholder="Enter test description"></textarea>
+
+                <label>Test Duration (minutes)</label>
+                <input type="number" id="duration" min="1" placeholder="Example: 30" required>
+
+                <label>Marks per Question</label>
+                <input type="number" id="marks" min="1" value="1" required>
+
+                <div id="questionsContainer">
+
+                    <div class="question-block">
+                        <h2>Question 1</h2>
+
+                        <label>Question</label>
+                        <textarea class="questionText" placeholder="Enter your question" required></textarea>
+
+                        <label>Option A</label>
+                        <input type="text" class="option" required>
+
+                        <label>Option B</label>
+                        <input type="text" class="option" required>
+
+                        <label>Option C</label>
+                        <input type="text" class="option" required>
+
+                        <label>Option D</label>
+                        <input type="text" class="option" required>
+
+                        <label>Correct Answer</label>
+                        <select class="correctAnswer" required>
+                            <option value="">Select correct option</option>
+                            <option value="0">Option A</option>
+                            <option value="1">Option B</option>
+                            <option value="2">Option C</option>
+                            <option value="3">Option D</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <button type="button" class="btn host-btn" onclick="addQuestion()">
+                    + Add Question
+                </button>
+
+                <button type="submit" class="btn take-btn">
+                    Publish Test
+                </button>
+
+            </form>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Fasttest © 2026 | Fast and simple online testing</p>
+    </footer>
+
+    <script>
+        let questionCount = 1;
+
+        function addQuestion() {
+            questionCount++;
+
+            const container = document.getElementById("questionsContainer");
+
+            const questionBlock = document.createElement("div");
+            questionBlock.className = "question-block";
+
+            questionBlock.innerHTML = `
+                <hr>
+                <h2>Question ${questionCount}</h2>
+
+                <label>Question</label>
+                <textarea class="questionText" placeholder="Enter your question" required></textarea>
+
+                <label>Option A</label>
+                <input type="text" class="option" required>
+
+                <label>Option B</label>
+                <input type="text" class="option" required>
+
+                <label>Option C</label>
+                <input type="text" class="option" required>
+
+                <label>Option D</label>
+                <input type="text" class="option" required>
+
+                <label>Correct Answer</label>
+                <select class="correctAnswer" required>
+                    <option value="">Select correct option</option>
+                    <option value="0">Option A</option>
+                    <option value="1">Option B</option>
+                    <option value="2">Option C</option>
+                    <option value="3">Option D</option>
+                </select>
+            `;
+
+            container.appendChild(questionBlock);
+        }
+
+        
+document.getElementById("testForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const questionBlocks = document.querySelectorAll(".question-block");
+
+    const questions = [];
+
+    for (const block of questionBlocks) {
+        const questionText = block.querySelector(".questionText").value;
+
+        const options = Array.from(
+            block.querySelectorAll(".option")
+        ).map(option => option.value);
+
+        const correctOption = block.querySelector(".correctAnswer").value;
+
+        questions.push({
+            question_text: questionText,
+            options: options,
+            correct_option: Number(correctOption)
+        });
+    }
+
+    const quizData = {
+        teacher_name: document.getElementById("teacherName").value,
+        title: document.getElementById("testTitle").value,
+        description: document.getElementById("description").value || null,
+        duration_minutes: Number(document.getElementById("duration").value),
+        marks: Number(document.getElementById("marks").value),
+        questions: questions
+    };
+
+    const publishButton = event.submitter;
+    publishButton.disabled = true;
+    publishButton.textContent = "Publishing...";
+
+    try {
+        const response = await fetch("/api/quizzes", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(quizData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                typeof result.detail === "string"
+                    ? result.detail
+                    : JSON.stringify(result.detail)
+            );
+        }
+
+        const resultBox = document.createElement("div");
+        resultBox.className = "publish-result";
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Test Published Successfully!";
+
+        const code = document.createElement("p");
+        code.className = "result-code";
+        code.textContent = "Test Code: " + result.quiz_code;
+
+        const key = document.createElement("p");
+        key.className = "result-key";
+        key.textContent = "Management Key: " + result.management_key;
+
+        const warning = document.createElement("p");
+        warning.textContent = "Save this management key securely. It will not be shown again.";
+
+        const copyButton = document.createElement("button");
+        copyButton.type = "button";
+        copyButton.textContent = "Copy Test Details";
+
+        copyButton.addEventListener("click", async function() {
+            await navigator.clipboard.writeText(
+                "Test Code: " + result.quiz_code +
+                "\nManagement Key: " + result.management_key
+            );
+            copyButton.textContent = "Copied!";
+        });
+
+        resultBox.append(heading, code, key, warning, copyButton);
+
+        document.getElementById("testForm").replaceWith(resultBox);
+
+    } catch (error) {
+        alert(error.message);
+        publishButton.disabled = false;
+        publishButton.textContent = "Publish Test";
+    }
+});
+
+        
+    </script>
+
+</body>
+</html>

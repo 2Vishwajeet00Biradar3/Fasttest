@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Fasttest | Online Test Platform</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+</head>
+
+<body>
+
+    <header class="navbar">
+        <div class="logo">Fasttest<span>.</span></div>
+
+        <nav>
+            <a href="/" class="active">Home</a>
+            <a href="#about">About</a>
+        </nav>
+    </header>
+
+    <main class="hero">
+
+        <p class="tagline">ONLINE QUIZ & TEST PLATFORM</p>
+
+        <h1>Welcome to <span>Fasttest</span></h1>
+
+        <p class="subtitle">
+            Create, conduct and take online tests with ease.
+        </p>
+
+        <section class="options">
+
+            <div class="option-card host-card">
+                <div class="card-icon">✎</div>
+
+                <h2>Conduct a Test</h2>
+
+                <p>
+                    Create your own test, add questions
+                    and invite participants.
+                </p>
+
+                <a href="/host" class="btn host-btn">
+                    Host a Test →
+                </a>
+            </div>
+
+            <div class="option-card take-card">
+                <div class="card-icon">✓</div>
+
+                <h2>Take a Test</h2>
+
+                <p>
+                    Enter your test code and participate
+                    in an online test.
+                </p>
+
+                <a href="/take" class="btn take-btn">
+                    Take a Test →
+                </a>
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer id="about">
+        <p>Fasttest © 2026 | VB Industries | Fast and simple online testing</p>
+    </footer>
+
+</body>
+</html>
